@@ -1,0 +1,46 @@
+services:
+  backend:
+    build:
+      context: ./patch_team_automation
+      dockerfile: Dockerfile
+    container_name: patch_team_automation_backend
+    ports:
+      - "8000:8000"
+    environment:
+      # Add your environment variables here
+      # Or use env_file to load from .env
+      - PYTHONUNBUFFERED=1
+    env_file:
+      - ./patch_team_automation/.env
+    restart: unless-stopped
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  frontend:
+    build:
+      context: ./frontend/patch_team_automation_app
+      dockerfile: Dockerfile
+    container_name: patch_team_automation_frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - REACT_APP_API_URL=http://backend:8000
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  # Optional: add named volumes if you need persistent data
+  backend_data:

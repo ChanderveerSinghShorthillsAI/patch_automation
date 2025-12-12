@@ -1,0 +1,159 @@
+# Environment variables - NEVER COMMIT!
+.env
+*.env
+.env.local
+.env.*.local
+.env.development
+.env.production
+.env.test
+.env.staging
+
+# Downloaded images and data
+downloaded_images/
+*.xlsx
+*.xls
+!listings_template.xlsx
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+.venv/
+*.egg-info/
+dist/
+build/
+*.egg
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Python type checkers
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pytype/
+.pyre/
+
+# Docker
+.docker/
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.sublime-workspace
+*.sublime-project
+.project
+.pydevproject
+.settings/
+*.code-workspace
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
+Icon?
+*.lnk
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+
+# Test files
+test_*.py
+*_test.py
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.bak
+*.backup
+*.swp
+*.swo
+
+# Node modules
+node_modules/
+.npm
+.yarn/
+.pnp.*
+
+# React/Frontend build
+build/
+.next/
+out/
+.nuxt/
+.cache/
+.parcel-cache/
+
+# Coverage reports
+htmlcov/
+.coverage
+.coverage.*
+.pytest_cache/
+coverage/
+*.lcov
+.nyc_output/
+
+# Jupyter Notebooks
+.ipynb_checkpoints/
+
+# API Keys and Secrets
+secrets/
+*.key
+*.pem
+*.cert
+credentials.json
+config.local.json
+secrets.json
+*.secret
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+
+# Build artifacts
+*.tar
+*.gz
+*.zip
+*.rar
+
+# Local development
+*.local
+.local/
+local_settings.py
+
+# Runtime data
+pids/
+*.pid
+*.seed
+*.pid.lock
+
+# Optional eslint cache
+.eslintcache
+
+# Optional stylelint cache
+.stylelintcache
+
+# Misc
+*.orig
+*.rej
+.history/
+.fuse_hidden*
+.Spotlight-V100
+.Trashes
+.nfs*

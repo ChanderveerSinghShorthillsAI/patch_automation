@@ -1,0 +1,129 @@
+╔══════════════════════════════════════════════════════════════════════════╗
+║                  AWACS AUTOMATION - QUICK REFERENCE                      ║
+╚══════════════════════════════════════════════════════════════════════════╝
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 🚀 ONE-COMMAND SETUP (First Time Only)                                  │
+└──────────────────────────────────────────────────────────────────────────┘
+
+  PowerShell:
+    powershell -ExecutionPolicy Bypass -File setup.ps1
+
+  Command Prompt:
+    setup.bat
+
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 📋 PREREQUISITES                                                         │
+└──────────────────────────────────────────────────────────────────────────┘
+
+  ✓ Docker Desktop (https://www.docker.com/products/docker-desktop)
+  ✓ Google Gemini API Keys (https://aistudio.google.com/app/apikey)
+
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 🎯 DAILY COMMANDS                                                        │
+└──────────────────────────────────────────────────────────────────────────┘
+
+  Start:         docker-compose up        (or double-click start.bat)
+  Stop:          docker-compose down      (or press Ctrl+C)
+  Restart:       docker-compose restart
+  View Logs:     docker-compose logs -f
+  Rebuild:       docker-compose build
+
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 🌐 APPLICATION URLS                                                      │
+└──────────────────────────────────────────────────────────────────────────┘
+
+  Frontend:      http://localhost:3000
+  Backend API:   http://localhost:8000
+  API Docs:      http://localhost:8000/docs
+
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 🔧 TROUBLESHOOTING                                                       │
+└──────────────────────────────────────────────────────────────────────────┘
+
+  Docker not running:
+    → Start Docker Desktop (whale icon in system tray)
+
+  Port already in use:
+    → docker-compose down
+    → netstat -ano | findstr :3000
+
+  Build failed:
+    → docker-compose down
+    → docker-compose build --no-cache
+    → docker-compose up
+
+  Selenium errors:
+    → docker-compose build --no-cache backend
+    → docker-compose up
+
+  Images not loading (404):
+    → Already fixed! Just rebuild backend
+
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 🔐 CONFIGURE API KEYS (First Time)                                      │
+└──────────────────────────────────────────────────────────────────────────┘
+
+  1. cd patch_team_automation
+  2. python encrypt_key.py
+  3. Follow prompts to set passphrase and encrypt keys
+  4. Copy encrypted keys to .env file
+  5. Run setup script again
+
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 📁 IMPORTANT FILES                                                       │
+└──────────────────────────────────────────────────────────────────────────┘
+
+  setup.ps1                              → Full setup script (PowerShell)
+  setup.bat                              → Full setup script (Batch)
+  start.bat                              → Quick start
+  stop.bat                               → Quick stop
+  docker-compose.yaml                    → Container configuration
+  patch_team_automation/.env             → Environment config (you create)
+  SETUP_INSTRUCTIONS.md                  → Detailed guide
+  README.md                              → Complete documentation
+
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 🔒 SECURITY REMINDERS                                                    │
+└──────────────────────────────────────────────────────────────────────────┘
+
+  ⚠ NEVER commit .env file to Git
+  ⚠ Keep encryption passphrase secure
+  ⚠ Don't share API keys
+  ⚠ Rotate keys periodically
+
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 💡 WORKFLOW                                                              │
+└──────────────────────────────────────────────────────────────────────────┘
+
+  1. Upload Excel file with Listing IDs
+  2. Click "Scrape" to extract data and images
+  3. Click "Annotate" to run AI classification
+  4. Review results in QA interface
+  5. Accept/Reject classifications
+  6. Export final results
+
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 📞 GETTING HELP                                                          │
+└──────────────────────────────────────────────────────────────────────────┘
+
+  1. Check SETUP_INSTRUCTIONS.md for detailed troubleshooting
+  2. Check README.md for full documentation
+  3. Check logs: docker-compose logs -f
+  4. Check Docker Desktop dashboard for container status
+
+
+╔══════════════════════════════════════════════════════════════════════════╗
+║  🎉 FIRST TIME? Just run: setup.bat                                      ║
+║     Everything else is automatic!                                        ║
+╚══════════════════════════════════════════════════════════════════════════╝
+

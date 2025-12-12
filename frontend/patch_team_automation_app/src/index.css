@@ -1,0 +1,9 @@
+/* Global styles - minimal reset handled in App.css */
+html, body, #root {
+  height: 100%;
+}
+
+/* Prevent FOUC */
+body {
+  background: #0a0e17;
+}

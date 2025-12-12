@@ -1,0 +1,89 @@
+
+ ╔═══════════════════════════════════════════════════════════════════════════╗
+ ║                                                                           ║
+ ║              🚀 AWACS AUTOMATION - START HERE! 🚀                         ║
+ ║                                                                           ║
+ ╚═══════════════════════════════════════════════════════════════════════════╝
+
+
+ ┌───────────────────────────────────────────────────────────────────────────┐
+ │                                                                           │
+ │  FOR SOMEONE SETTING THIS UP FOR THE FIRST TIME:                         │
+ │                                                                           │
+ │  Just DOUBLE-CLICK this file:                                            │
+ │                                                                           │
+ │      👉  RUN_ME_FIRST.bat  👈                                            │
+ │                                                                           │
+ │  That's it! Everything else is automatic.                                │
+ │                                                                           │
+ └───────────────────────────────────────────────────────────────────────────┘
+
+
+ ┌───────────────────────────────────────────────────────────────────────────┐
+ │  OR use one of these commands:                                           │
+ └───────────────────────────────────────────────────────────────────────────┘
+
+   PowerShell (Recommended):
+      powershell -ExecutionPolicy Bypass -File setup.ps1
+
+   Command Prompt:
+      setup.bat
+
+
+ ┌───────────────────────────────────────────────────────────────────────────┐
+ │  📋 BEFORE STARTING - YOU NEED:                                          │
+ └───────────────────────────────────────────────────────────────────────────┘
+
+   ✓  Docker Desktop (download: https://www.docker.com/products/docker-desktop)
+      → Must be installed AND running before setup
+
+   ✓  Google Gemini API Keys (get: https://aistudio.google.com/app/apikey)
+      → You'll configure these during setup
+
+
+ ┌───────────────────────────────────────────────────────────────────────────┐
+ │  📚 DOCUMENTATION FILES:                                                 │
+ └───────────────────────────────────────────────────────────────────────────┘
+
+   📄 QUICK_REFERENCE.txt       → One-page cheat sheet
+   📄 SETUP_INSTRUCTIONS.md     → Detailed setup guide
+   📄 README.md                 → Complete documentation
+   📄 DELIVERY_PACKAGE.md       → Deployment guide
+
+
+ ┌───────────────────────────────────────────────────────────────────────────┐
+ │  🎯 AFTER SETUP - DAILY USE:                                            │
+ └───────────────────────────────────────────────────────────────────────────┘
+
+   Start:   Double-click start.bat    OR    docker-compose up
+   Stop:    Double-click stop.bat     OR    docker-compose down
+
+   Access:  http://localhost:3000  (main application)
+
+
+ ┌───────────────────────────────────────────────────────────────────────────┐
+ │  ⏱️ SETUP TIME:                                                          │
+ └───────────────────────────────────────────────────────────────────────────┘
+
+   First time: 10-15 minutes (Docker builds containers)
+   After that: 30 seconds to start
+
+
+ ┌───────────────────────────────────────────────────────────────────────────┐
+ │  🆘 NEED HELP?                                                           │
+ └───────────────────────────────────────────────────────────────────────────┘
+
+   1. Open SETUP_INSTRUCTIONS.md for troubleshooting
+   2. Check QUICK_REFERENCE.txt for commands
+   3. Read README.md for complete docs
+
+
+ ╔═══════════════════════════════════════════════════════════════════════════╗
+ ║                                                                           ║
+ ║  🎉 READY TO START?                                                       ║
+ ║                                                                           ║
+ ║     Double-click: RUN_ME_FIRST.bat                                        ║
+ ║                                                                           ║
+ ╚═══════════════════════════════════════════════════════════════════════════╝
+
+
