@@ -7,7 +7,7 @@ import pandas as pd
 from google.genai import types
 
 from Scrapper import Scrapper
-from image_agent.agent import APP_NAME, classify_images, session_service
+from image_agent.agent import APP_NAME, classify_images, classify_images_from_paths, session_service
 
 # Free-tier limits per project per minute for gemini-2.5-flash
 MAX_REQUESTS_PER_MINUTE = 10
@@ -140,14 +140,24 @@ async def annotate_listings(
                 if "429" in exc_str or "RESOURCE_EXHAUSTED" in exc_str:
                     # Parse retry delay from error if available
                     retry_delay = (RETRY_BACKOFF_BASE ** attempt) * MIN_INTERVAL_SECONDS
-                    if "retryDelay" in exc_str:
-                        try:
-                            import re
-                            match = re.search(r"retryDelay.*?(\d+)", exc_str)
+                    try:
+                        import re
+                        # Try multiple patterns to extract retry delay
+                        # Pattern 1: "Please retry in 14.722187914s"
+                        match = re.search(r"retry in (\d+\.?\d*)s", exc_str, re.IGNORECASE)
+                        if match:
+                            retry_delay = max(retry_delay, float(match.group(1)))
+                        else:
+                            # Pattern 2: "retryDelay": "14s"
+                            match = re.search(r"retryDelay['\"]?\s*[:\s]+['\"]?(\d+)", exc_str)
                             if match:
                                 retry_delay = max(retry_delay, float(match.group(1)))
-                        except Exception:
-                            pass
+                    except Exception:
+                        pass
+                    
+                    # Add a small buffer to the retry delay
+                    retry_delay = retry_delay + 2.0
+                    
                     print(
                         f"[Worker {job_id}] {api_key[:8]}... rate limited on listing {listing_id}, "
                         f"retrying in {retry_delay:.1f}s (attempt {attempt + 1}/{MAX_RETRIES})"
@@ -195,46 +205,21 @@ async def annotate_listings(
                 continue
 
             image_paths = [os.path.join(listing_folder, name) for name in image_files]
-            image_parts = []
-            for image_path in image_paths:
-                with open(image_path, "rb") as f:
-                    image_bytes = f.read()
-                image_parts.append(
-                    types.Part(
-                        inline_data=types.Blob(
-                            mime_type="image/jpeg",
-                            data=image_bytes,
-                        )
-                    )
-                )
 
             try:
                 # Initial delay between listings
                 if delay_between_requests:
                     await asyncio.sleep(delay_between_requests)
 
-                session_id = f"{user_id}_{listing_id}"
-
-                existing_session = await session_service.get_session(
-                    app_name=APP_NAME, user_id=user_id, session_id=session_id
-                )
-                if existing_session is not None:
-                    await session_service.delete_session(
-                        app_name=APP_NAME, user_id=user_id, session_id=session_id
-                    )
-                await session_service.create_session(
-                    app_name=APP_NAME, user_id=user_id, session_id=session_id
-                )
-
-                # Single rate-limited classification call (includes dually detection)
-                # The enhanced prompt now handles dually detection in one call
+                # Use the new segmentation-based classification directly from file paths
+                # This is more efficient as it avoids the Part conversion overhead
+                # and uses Gemini 2.5's advanced image understanding capabilities
                 classify_result = await rate_limited_call(
                     api_key,
-                    lambda: classify_images(
-                        image_parts=image_parts,
-                        user_id=user_id,
-                        session_id=session_id,
-                        listing_id=listing_id,
+                    lambda paths=image_paths, lid=listing_id, key=api_key: classify_images_from_paths(
+                        image_paths=paths,
+                        listing_id=lid,
+                        api_key=key,
                     ),
                     job_id,
                     listing_id,
@@ -291,17 +276,20 @@ async def annotate_listings(
                         else:
                             df.at[idx, "Status"] = "Update Required"
 
-                await session_service.delete_session(
-                    app_name=APP_NAME, user_id=user_id, session_id=session_id
-                )
-
                 local_processed += 1
 
             except Exception as exc:
+                import traceback
+                print(f"❌ [Worker {job_id}] Error processing listing {listing_id}: {exc}")
+                traceback.print_exc()
                 async with df_lock:
                     df.at[idx, "Agent_Classification"] = "ERROR"
                 local_errors.append({"listing_id": listing_id, "error": str(exc)})
+                # Continue to next listing instead of stopping
+                continue
 
+        print(f"[Worker {job_id}] Completed - processed {local_processed} listings, {len(local_missing)} missing, {len(local_errors)} errors")
+        
         async with stats_lock:
             processed_total += local_processed
             missing_images.extend(local_missing)
@@ -312,6 +300,7 @@ async def annotate_listings(
         if not indices:
             continue
         task_api_key = workers_api_keys[worker_id]
+        print(f"[Main] Starting worker {worker_id} with {len(indices)} listings to process")
         worker_tasks.append(
             asyncio.create_task(
                 worker(
@@ -323,7 +312,9 @@ async def annotate_listings(
         )
 
     if worker_tasks:
-        await asyncio.gather(*worker_tasks)
+        print(f"[Main] Waiting for {len(worker_tasks)} workers to complete...")
+        await asyncio.gather(*worker_tasks, return_exceptions=True)
+        print(f"[Main] All workers completed")
 
     df.to_excel(output_excel, index=False)
 
@@ -431,14 +422,24 @@ async def annotate_listings_with_progress(
                 exc_str = str(exc)
                 if "429" in exc_str or "RESOURCE_EXHAUSTED" in exc_str:
                     retry_delay = (RETRY_BACKOFF_BASE ** attempt) * MIN_INTERVAL_SECONDS
-                    if "retryDelay" in exc_str:
-                        try:
-                            import re
-                            match = re.search(r"retryDelay.*?(\d+)", exc_str)
+                    try:
+                        import re
+                        # Try multiple patterns to extract retry delay
+                        # Pattern 1: "Please retry in 14.722187914s"
+                        match = re.search(r"retry in (\d+\.?\d*)s", exc_str, re.IGNORECASE)
+                        if match:
+                            retry_delay = max(retry_delay, float(match.group(1)))
+                        else:
+                            # Pattern 2: "retryDelay": "14s"
+                            match = re.search(r"retryDelay['\"]?\s*[:\s]+['\"]?(\d+)", exc_str)
                             if match:
                                 retry_delay = max(retry_delay, float(match.group(1)))
-                        except Exception:
-                            pass
+                    except Exception:
+                        pass
+                    
+                    # Add a small buffer to the retry delay
+                    retry_delay = retry_delay + 2.0
+                    
                     print(
                         f"[Worker {job_id}] {api_key[:8]}... rate limited on listing {listing_id}, "
                         f"retrying in {retry_delay:.1f}s (attempt {attempt + 1}/{MAX_RETRIES})"
@@ -495,45 +496,20 @@ async def annotate_listings_with_progress(
                 continue
 
             image_paths = [os.path.join(listing_folder, name) for name in image_files]
-            image_parts = []
-            for image_path in image_paths:
-                with open(image_path, "rb") as f:
-                    image_bytes = f.read()
-                image_parts.append(
-                    types.Part(
-                        inline_data=types.Blob(
-                            mime_type="image/jpeg",
-                            data=image_bytes,
-                        )
-                    )
-                )
 
             try:
                 if delay_between_requests:
                     await asyncio.sleep(delay_between_requests)
 
-                session_id = f"{user_id}_{listing_id}"
-
-                existing_session = await session_service.get_session(
-                    app_name=APP_NAME, user_id=user_id, session_id=session_id
-                )
-                if existing_session is not None:
-                    await session_service.delete_session(
-                        app_name=APP_NAME, user_id=user_id, session_id=session_id
-                    )
-                await session_service.create_session(
-                    app_name=APP_NAME, user_id=user_id, session_id=session_id
-                )
-
-                # Single classification call (includes dually detection in enhanced prompt)
+                # Use the new segmentation-based classification directly from file paths
+                # This leverages Gemini 2.5's advanced image understanding capabilities
                 classify_start = time.time()
                 classify_result = await rate_limited_call(
                     api_key,
-                    lambda: classify_images(
-                        image_parts=image_parts,
-                        user_id=user_id,
-                        session_id=session_id,
-                        listing_id=listing_id,
+                    lambda paths=image_paths, lid=listing_id, key=api_key: classify_images_from_paths(
+                        image_paths=paths,
+                        listing_id=lid,
+                        api_key=key,
                     ),
                     job_id,
                     listing_id,
@@ -601,10 +577,6 @@ async def annotate_listings_with_progress(
                         else:
                             df.at[idx, "Status"] = "Update Required"
 
-                await session_service.delete_session(
-                    app_name=APP_NAME, user_id=user_id, session_id=session_id
-                )
-
                 local_processed += 1
                 
                 # Log total time for this listing
@@ -617,6 +589,9 @@ async def annotate_listings_with_progress(
                     progress_callback(listing_id, "completed", classification, confidence_score)
 
             except Exception as exc:
+                import traceback
+                print(f"❌ [Worker {job_id}] Error processing listing {listing_id}: {exc}")
+                traceback.print_exc()
                 async with df_lock:
                     df.at[idx, "Agent_Classification"] = "ERROR"
                     df.at[idx, "Agent_Classification_1"] = ""
@@ -628,7 +603,11 @@ async def annotate_listings_with_progress(
                 # Notify: error
                 if progress_callback:
                     progress_callback(listing_id, "error", str(exc)[:100], 0)
+                # Continue to next listing instead of stopping
+                continue
 
+        print(f"[Worker {job_id}] Completed - processed {local_processed} listings, {len(local_missing)} missing, {len(local_errors)} errors")
+        
         async with stats_lock:
             processed_total += local_processed
             missing_images.extend(local_missing)
@@ -639,6 +618,7 @@ async def annotate_listings_with_progress(
         if not indices:
             continue
         task_api_key = workers_api_keys[worker_id]
+        print(f"[Main] Starting worker {worker_id} with {len(indices)} listings to process")
         worker_tasks.append(
             asyncio.create_task(
                 worker(
@@ -650,7 +630,9 @@ async def annotate_listings_with_progress(
         )
 
     if worker_tasks:
-        await asyncio.gather(*worker_tasks)
+        print(f"[Main] Waiting for {len(worker_tasks)} workers to complete...")
+        await asyncio.gather(*worker_tasks, return_exceptions=True)
+        print(f"[Main] All workers completed")
 
     # Log total annotation time
     total_annotation_time = time.time() - annotation_start_time
