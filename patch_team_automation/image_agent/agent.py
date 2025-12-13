@@ -309,33 +309,54 @@ async def classify_dually_with_hybrid(
     session_id: Optional[str] = None,
 ) -> dict:
     """
-    Use CV to check Dually, then feed to LLM.
-    main_classification: category detected by main agent
+    LLM fallback for dually detection when CV confidence is low.
+    This function is only called when CV detection is uncertain.
+    
+    Uses CV result as a hint to help LLM make the final decision.
+    
+    Args:
+        image_path: Path to the image file
+        main_classification: Main vehicle classification from primary agent
+        user_id: Optional user identifier for session management
+        session_id: Optional session identifier
     
     Returns:
-        dict: Contains 'classification', 'input_tokens', 'output_tokens', 'total_tokens'
+        dict: Contains 'classification', 'confidence_score', 'input_tokens', 'output_tokens'
     """
-
-    # Step 1: CV check using your OpenCV model
-    dually_cv = is_dually(image_path, debug=False)
+    # Step 1: Get CV result with confidence (for context)
+    cv_is_dually, cv_confidence = is_dually(image_path, debug=False)
 
     image = cv2.imread(image_path)
     if image is None:
         raise ValueError(f"Failed to read image from {image_path}")
 
-    # Step 2: Prepare LLM prompt based on CV result
-    if dually_cv:
-        dually_text = (
-            "The truck has confirmed dual rear wheels based on CV evidence. "
-            "Mark this vehicle as 'Dually'."
-        )
+    # Step 2: Prepare detailed LLM prompt with CV context
+    # Since we're only called for uncertain cases, ask LLM to carefully verify
+    if cv_is_dually:
+        cv_hint = f"CV detection suggests POSSIBLE dual rear wheels (confidence: {cv_confidence:.0%})."
     else:
-        dually_text = (
-            "No clear evidence of dual rear wheels was detected by CV. "
-            "Leave blank for 'Dually'."
-        )
+        cv_hint = f"CV detection did NOT find clear dual wheel evidence (confidence: {cv_confidence:.0%})."
+    
+    prompt = f"""DUALLY VERIFICATION REQUEST (LLM Fallback for Uncertain Case)
 
-    # Step 3: Send both text + image to LLM for visual verification
+Main Classification: {main_classification}
+CV Hint: {cv_hint}
+
+TASK: Carefully examine this image for DUAL REAR WHEELS (Dually).
+
+Look for these indicators:
+1. TWO tires side-by-side on each side of the rear axle (4 rear tires total)
+2. Wider rear fenders compared to front fenders
+3. Visible gap between inner and outer rear tires
+4. Extended rear fender flares
+
+RESPOND WITH ONLY ONE OF:
+- "Dually" - if you clearly see dual rear wheels
+- "" (blank) - if you do NOT see dual rear wheels or cannot determine
+
+Do not include any other text or explanation."""
+
+    # Step 3: Send to LLM for visual verification
     from google.genai.types import Part, Blob
     with open(image_path, "rb") as f:
         image_bytes = f.read()
@@ -343,14 +364,17 @@ async def classify_dually_with_hybrid(
     image_part = Part(inline_data=Blob(mime_type="image/jpeg", data=image_bytes))
 
     result = await classify_images_with_text(
-        text=f"{main_classification}\n{dually_text}\n\nNow verify visually and confirm only if Dually is visible.",
+        text=prompt,
         image_parts=[image_part],
         user_id=user_id,
         session_id=session_id,
     )
 
-    # Result is now a dict with classification and token info
+    # Clean up result
     result["classification"] = result["classification"].strip()
+    result["cv_hint"] = cv_is_dually
+    result["cv_confidence"] = cv_confidence
+    
     return result
 
 

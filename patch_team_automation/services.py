@@ -8,6 +8,7 @@ from google.genai import types
 
 from Scrapper import Scrapper
 from image_agent.agent import APP_NAME, classify_dually_with_hybrid, classify_images, session_service
+from find_dually import detect_dually_batch, CV_HIGH_CONFIDENCE_THRESHOLD
 
 # Free-tier limits per project per minute for gemini-2.5-flash
 MAX_REQUESTS_PER_MINUTE = 10
@@ -244,33 +245,62 @@ async def annotate_listings(
                 total_input_tokens = classify_result.get("input_tokens", 0)
                 total_output_tokens = classify_result.get("output_tokens", 0)
 
+                # ============================================================
+                # CV-FIRST DUALLY DETECTION (Solution 2)
+                # Use OpenCV for dually detection, only call LLM if uncertain
+                # ============================================================
                 is_dually_detected = False
-                for image_path in image_paths:
-                    # Rate-limited dually check - capture image_path in closure
-                    current_image_path = image_path
-                    dually_result = await rate_limited_call(
-                        api_key,
-                        lambda img=current_image_path: classify_dually_with_hybrid(
-                            image_path=img,
-                            main_classification=classification,
-                            user_id=user_id,
-                            session_id=f"{session_id}_dually",
-                        ),
-                        job_id,
-                        f"{listing_id}_dually",
-                    )
+                dually_detection_method = "none"
+                
+                # Step 1: Run CV detection on all images
+                cv_is_dually, cv_confidence = detect_dually_batch(image_paths, debug=False)
+                print(f"[Worker {job_id}] CV Dually Detection for {listing_id}: "
+                      f"is_dually={cv_is_dually}, confidence={cv_confidence:.2f}")
+                
+                if cv_is_dually and cv_confidence >= CV_HIGH_CONFIDENCE_THRESHOLD:
+                    # HIGH CONFIDENCE CV DETECTION - Trust CV, skip LLM
+                    is_dually_detected = True
+                    dually_detection_method = "cv_high_conf"
+                    print(f"[Worker {job_id}] ✅ Dually detected via CV (high confidence: {cv_confidence:.2f}) - Skipping LLM")
+                
+                elif not cv_is_dually and cv_confidence >= CV_HIGH_CONFIDENCE_THRESHOLD:
+                    # HIGH CONFIDENCE NO DUALLY - Trust CV, skip LLM
+                    is_dually_detected = False
+                    dually_detection_method = "cv_high_conf_negative"
+                    print(f"[Worker {job_id}] ✅ No dually detected via CV (high confidence: {cv_confidence:.2f}) - Skipping LLM")
+                
+                else:
+                    # LOW CONFIDENCE - Fall back to LLM verification
+                    dually_detection_method = "llm_fallback"
+                    print(f"[Worker {job_id}] ⚠️ CV confidence low ({cv_confidence:.2f}) - Using LLM fallback")
                     
-                    # Accumulate token usage from dually checks
-                    dually_classification = dually_result.get("classification", "")
-                    total_input_tokens += dually_result.get("input_tokens", 0)
-                    total_output_tokens += dually_result.get("output_tokens", 0)
+                    for image_path in image_paths:
+                        current_image_path = image_path
+                        dually_result = await rate_limited_call(
+                            api_key,
+                            lambda img=current_image_path: classify_dually_with_hybrid(
+                                image_path=img,
+                                main_classification=classification,
+                                user_id=user_id,
+                                session_id=f"{session_id}_dually",
+                            ),
+                            job_id,
+                            f"{listing_id}_dually",
+                        )
+                        
+                        # Accumulate token usage from dually checks
+                        dually_classification = dually_result.get("classification", "")
+                        total_input_tokens += dually_result.get("input_tokens", 0)
+                        total_output_tokens += dually_result.get("output_tokens", 0)
 
-                    if "Dually" in dually_classification:
-                        is_dually_detected = True
-                        break
+                        if "Dually" in dually_classification:
+                            is_dually_detected = True
+                            break
 
+                # Add Dually to classification if detected
                 if is_dually_detected and "Dually" not in classification:
                     classification = f"{classification}, Dually".strip(", ")
+                    print(f"[Worker {job_id}] Added 'Dually' to classification via {dually_detection_method}")
                 
                 # Calculate total tokens and cost
                 total_tokens = total_input_tokens + total_output_tokens
@@ -579,38 +609,72 @@ async def annotate_listings_with_progress(
                 total_input_tokens = classify_result.get("input_tokens", 0)
                 total_output_tokens = classify_result.get("output_tokens", 0)
 
-                # Time dually checks
+                # ============================================================
+                # CV-FIRST DUALLY DETECTION (Solution 2)
+                # Use OpenCV for dually detection, only call LLM if uncertain
+                # ============================================================
                 dually_start = time.time()
                 is_dually_detected = False
-                for image_path in image_paths:
-                    current_image_path = image_path
-                    dually_result = await rate_limited_call(
-                        api_key,
-                        lambda img=current_image_path: classify_dually_with_hybrid(
-                            image_path=img,
-                            main_classification=classification,
-                            user_id=user_id,
-                            session_id=f"{session_id}_dually",
-                        ),
-                        job_id,
-                        f"{listing_id}_dually",
-                    )
+                dually_detection_method = "none"
+                llm_calls_saved = 0
+                
+                # Step 1: Run CV detection on all images (fast, free)
+                cv_is_dually, cv_confidence = detect_dually_batch(image_paths, debug=False)
+                print(f"[Worker {job_id}] 🔍 CV Dually Detection for {listing_id}: "
+                      f"is_dually={cv_is_dually}, confidence={cv_confidence:.2f}")
+                
+                if cv_is_dually and cv_confidence >= CV_HIGH_CONFIDENCE_THRESHOLD:
+                    # HIGH CONFIDENCE CV DETECTION - Trust CV, skip LLM entirely
+                    is_dually_detected = True
+                    dually_detection_method = "cv_high_conf"
+                    llm_calls_saved = len(image_paths)
+                    print(f"[Worker {job_id}] ✅ Dually detected via CV (conf: {cv_confidence:.2f}) "
+                          f"- Saved {llm_calls_saved} LLM call(s)!")
+                
+                elif not cv_is_dually and cv_confidence >= CV_HIGH_CONFIDENCE_THRESHOLD:
+                    # HIGH CONFIDENCE NO DUALLY - Trust CV, skip LLM entirely
+                    is_dually_detected = False
+                    dually_detection_method = "cv_high_conf_negative"
+                    llm_calls_saved = len(image_paths)
+                    print(f"[Worker {job_id}] ✅ No dually via CV (conf: {cv_confidence:.2f}) "
+                          f"- Saved {llm_calls_saved} LLM call(s)!")
+                
+                else:
+                    # LOW CONFIDENCE - Fall back to LLM verification
+                    dually_detection_method = "llm_fallback"
+                    print(f"[Worker {job_id}] ⚠️ CV confidence low ({cv_confidence:.2f}) - Using LLM fallback")
                     
-                    dually_classification = dually_result.get("classification", "")
-                    
-                    # Accumulate token usage from dually checks
-                    total_input_tokens += dually_result.get("input_tokens", 0)
-                    total_output_tokens += dually_result.get("output_tokens", 0)
+                    for image_path in image_paths:
+                        current_image_path = image_path
+                        dually_result = await rate_limited_call(
+                            api_key,
+                            lambda img=current_image_path: classify_dually_with_hybrid(
+                                image_path=img,
+                                main_classification=classification,
+                                user_id=user_id,
+                                session_id=f"{session_id}_dually",
+                            ),
+                            job_id,
+                            f"{listing_id}_dually",
+                        )
+                        
+                        dually_classification = dually_result.get("classification", "")
+                        
+                        # Accumulate token usage from dually checks
+                        total_input_tokens += dually_result.get("input_tokens", 0)
+                        total_output_tokens += dually_result.get("output_tokens", 0)
 
-                    if "Dually" in dually_classification:
-                        is_dually_detected = True
-                        break
+                        if "Dually" in dually_classification:
+                            is_dually_detected = True
+                            break
 
+                # Add Dually to classification if detected
                 if is_dually_detected and "Dually" not in classification:
                     classification = f"{classification}, Dually".strip(", ")
                 
                 dually_time = time.time() - dually_start
-                print(f"⏱️  [Worker {job_id}] Dually checks for {listing_id} took {dually_time:.2f} seconds")
+                print(f"⏱️  [Worker {job_id}] Dually detection for {listing_id} took {dually_time:.2f}s "
+                      f"(method: {dually_detection_method})")
                 
                 # Calculate cost in cents
                 cost_usd = (
