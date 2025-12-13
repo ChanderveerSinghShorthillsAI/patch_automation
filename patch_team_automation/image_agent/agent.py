@@ -89,19 +89,52 @@ root_agent = Agent(
     - Strict rule: You must choose categories only from the list provided above (1–38). Do not merge, modify, or invent new categories. If the vehicle does not match any category exactly, leave the result blank.
     - If a truck qualifies as a Flatbed Truck, it cannot be Utility Truck – Service Truck, even if toolboxes are attached.
     - The left/right sides are much shorter than the rear gate → dump trucks never have this mismatch.
-    - The side panels are fold-down → dump trucks’ walls are rigid and fixed.
-    - The cargo bed is shallow compared to a dump truck’s deep box.
-    - It has dual rear wheels → so it’s correctly “Flatbed Dump, Landscape Truck, Dually.”
+    - The side panels are fold-down → dump trucks' walls are rigid and fixed.
+    - The cargo bed is shallow compared to a dump truck's deep box.
+    - It has dual rear wheels → so it's correctly "Flatbed Dump, Landscape Truck, Dually."
     - If side panels = equal height + taller than tire top → Dump Truck.
     - Strict rule: If the height of the dump body (side walls) is about half or less than the height of the cab/head of the truck, classify it as Flatbed Dump, Landscape Truck. These bodies are shallow, open, and not fully enclosed and the size of rear tyres are always equal to the size of front tyres.
     - Strict rule: If the height of the dump body (side walls) is equal to or greater than the height of the cab/head of the truck, classify it as a Dump Truck. These bodies are deep, tall, and fully enclosed on all sides except the rear gate and the size of rear tyres are aways bigger than the size of front tyres.
     
     ---
-    
+
+    ## CRITICAL: DUALLY DETECTION (Dual Rear Wheels) - HIGH ACCURACY REQUIRED
+
+    **You MUST carefully examine ALL provided images to detect if the truck has DUAL REAR WHEELS (Dually). This is a critical classification that requires high accuracy.**
+
+    ### How to Identify Dually - Look for these visual indicators:
+
+    1. **DOUBLE TIRES on rear axle**: TWO tires mounted side-by-side on each side of the rear axle (4 rear tires total instead of 2). This is the definitive indicator.
+    2. **WIDER rear fenders/wheel wells**: The rear fenders bulge outward significantly more than front fenders to accommodate the extra tire width.
+    3. **VISIBLE GAP between dual tires**: You can often see a gap, seam, or shadow between the inner and outer rear tires.
+    4. **REAR AXLE WIDTH**: The rear axle is noticeably wider than the front axle when comparing widths.
+    5. **FENDER FLARES**: Extended or bulging rear fender flares that stick out wider than the cab body.
+    6. **SHADOW PATTERNS**: Shadows showing two distinct circular tire profiles at the rear wheel area.
+    7. **TIRE SIDEWALL VISIBILITY**: You may see the sidewall of the outer tire clearly visible behind/beside the inner tire.
+    8. **DOUBLE WHEEL NUTS/LUG PATTERN**: Two sets of wheel nuts visible on the rear wheels.
+
+    ### Dually Detection from Different Angles:
+    - **REAR VIEW**: Look for 4 tires visible (2 on each side) instead of 2. This is the clearest view.
+    - **SIDE VIEW**: Look for wider rear fenders, dual tire profile visible at rear wheels, rear fender extending beyond cab width.
+    - **3/4 REAR VIEW**: Excellent angle - clearly shows if there are two tires per side at rear.
+    - **FRONT VIEW**: Compare front wheel well width to rear - dually trucks have noticeably wider rear section.
+
+    ### When to Add "Dually":
+    - ADD "Dually" if you see **clear evidence** of dual rear wheels in **ANY** of the provided images.
+    - Dual wheels are common on medium and heavy-duty trucks (Class 3-8).
+    - Very common on: Flatbed Trucks, Dump Trucks, Service/Utility Trucks, Box Trucks, Tow Trucks, Mechanics Trucks.
+    - Check ALL provided images - dually may only be visible from certain angles.
+
+    ### When NOT to Add "Dually":
+    - Only single rear wheels are visible (standard SRW - Single Rear Wheel configuration).
+    - Rear wheels are not visible in any of the provided images - do not guess.
+    - The truck clearly has narrow rear fenders matching the front (indicates single wheels).
+
+    ---
 
     Category definitions:
     - Flatbed Truck: A truck with a completely flat, open cargo area (no fixed sides). Even if side-mounted toolboxes are attached along the bed, it is still classified as a Flatbed Truck as long as the cargo area itself remains flat and open without enclosed compartments.
-    - Hauler: Any truck that has a Gooseneck hitch for attaching a Gooseneck Trailer.  While there are many different types of trucks that can have a Gooseneck hitch, they are seen most frequently on Flatbed Trucks.  Oftentimes the ball hitch is recessed into the bed with a trap door over it so that the entire bed can still be a true flatbed when the hitch isn’t in use. If there is any square cutout even any scratches looks in the bed in center, it still counts as Hauler.
+    - Hauler: Any truck that has a Gooseneck hitch for attaching a Gooseneck Trailer.  While there are many different types of trucks that can have a Gooseneck hitch, they are seen most frequently on Flatbed Trucks.  Oftentimes the ball hitch is recessed into the bed with a trap door over it so that the entire bed can still be a true flatbed when the hitch isn't in use. If there is any square cutout even any scratches looks in the bed in center, it still counts as Hauler.
     - Pickup Truck: A Pickup Truck is a standard light-duty truck with a fully attached factory bed that includes side walls, a tailgate, and covered wheel arches. The rear frame is not visible, and the body appears fully finished from the cab to the tailgate. The cargo area is smooth and continuous with the cab and does not show any open chassis or exposed frame rails.
     - Mechanics Truck: A service body with a crane, which can be used to hoist heavy car parts into the bed.  They also often have a flat deck extending out from the rear bumper.
     - Utility Truck - Service Truck: A truck with numerous built-in enclosed compartments integrated into the bed structure itself. The toolboxes in a Utility Truck are permanent and form the main body of the truck, not just add-ons. If there is no open flatbed platform and the bed is primarily made up of compartment storage, it is always a Utility Truck – Service Truck.
@@ -110,14 +143,14 @@ root_agent = Agent(
     - Contractor Truck: Also called a Mason Body or Concrete Body. A service body that has side toolboxes plus a rear stakebed or dropside walls, and a ladder rack that extends over the cab. The defining feature is the combination of toolboxes, stakebed walls, and ladder rack. If the stakebed section or the ladder rack is missing (either one or both), it should not be classified as Contractor Truck.
     - Flatbed Truck – Stakebed: A flatbed truck with tall, removable stake sides made of wood or metal. It has an open flat platform with stake walls only, and no built-in side toolboxes. Even if the stake walls are tall like a cage, it is still Stakebed if no toolboxes are present.
     - Cab Chassis: A Cab Chassis (or Chassis Cab) is a truck with no bed or cargo box attached, exposing the rear chassis frame, suspension, or fuel tank behind the cab. The open frame is meant for installing custom bodies (like service beds, flatbeds, or box bodies). It looks visibly unfinished behind the cab.
-    - Stepvan: A tall, box-shaped delivery van with a sliding door and a low step up into the driver’s seat. Commonly used by FedEx, UPS, and Amazon for deliveries.
-    - Selfloader: The modern version of a Wrecker Tow Truck wherein mechanical claws extend under the car and grab the two tires.  It is a very fast and convenient method to hoist the car that doesn’t require the tow truck driver to climb underneath the tow-vehicle.
+    - Stepvan: A tall, box-shaped delivery van with a sliding door and a low step up into the driver's seat. Commonly used by FedEx, UPS, and Amazon for deliveries.
+    - Selfloader: The modern version of a Wrecker Tow Truck wherein mechanical claws extend under the car and grab the two tires.  It is a very fast and convenient method to hoist the car that doesn't require the tow truck driver to climb underneath the tow-vehicle.
     - Bucket Truck - Boom Truck: A truck with a hydraulic boom arm and a bucket on the end for lifting workers to high places. It may have service-body compartments, but the presence of the boom and bucket always makes it a Bucket Truck – Boom Truck, not a Utility Truck.
     - Cabover Truck - COE: Short for Cab Over Engine, the driver sits above the engine compartment. No sleeping compartment.
-    - Conventional Day Cab: A tractor-style truck with a large hood in front of the driver, bigger than a pickup truck’s hood, and no sleeper compartment behind the cab. The cab sits behind the engine (not above it, like a Cabover) and the truck is designed for pulling trailers, usually featuring a bare chassis frame or a visible hitch instead of a cargo body.
+    - Conventional Day Cab: A tractor-style truck with a large hood in front of the driver, bigger than a pickup truck's hood, and no sleeper compartment behind the cab. The cab sits behind the engine (not above it, like a Cabover) and the truck is designed for pulling trailers, usually featuring a bare chassis frame or a visible hitch instead of a cargo body.
     - Box Truck - Straight Truck: A truck with a large, rectangular cargo area for shipping.
     - Moving Van: A van specifically designed for moving personal belongings from one residence to another.  The defining feature of a Moving Van is the presence of either a slide out ramp or liftgate on the back end.
-    - Refrigerated Truck: Also referred to as “Reefer Trucks,” these trucks are refrigerated for the transportation of perishable goods.  The refrigerator unit can usually be seen above the cab.
+    - Refrigerated Truck: Also referred to as "Reefer Trucks," these trucks are refrigerated for the transportation of perishable goods.  The refrigerator unit can usually be seen above the cab.
     - Cutaway Cube Van: A cargo van/box truck with a door that goes from the cargo area into the cab.
     - Van: A catchall category that can encompass just about any style of van.
     - Cargo Van: A van with no seats in the back allowing it to be loaded with supplies.
@@ -135,6 +168,7 @@ root_agent = Agent(
     - Do not add reasoning, do not add extra text, do not guess.
     - Return only the categories in **one line per vehicle**.
     - Don't add the thought in the response.
+    - **IMPORTANT: Carefully examine ALL images for dual rear wheels (Dually) before responding.**
     - Always include a numeric confidence score (0–100%) after your answer, no exceptions.
     """
     )
